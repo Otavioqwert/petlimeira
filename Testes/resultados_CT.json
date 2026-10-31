@@ -1,0 +1,56 @@
+[
+  {
+    "ID": "CT01",
+    "Regra": "1",
+    "Entrada": "Nome vazio, preco 10, qtd 5",
+    "Esperado": "O nome é obrigatório.",
+    "Obtido": "O nome é obrigatório.",
+    "Passou": "Sim",
+    "Observacao": ""
+  },
+  {
+    "ID": "CT02",
+    "Regra": "2",
+    "Entrada": "Nome Caneta, preco 0, qtd 5",
+    "Esperado": "O preço deve ser maior que zero.",
+    "Obtido": "O preço deve ser maior que zero.",
+    "Passou": "Sim",
+    "Observacao": ""
+  },
+  {
+    "ID": "CT03",
+    "Regra": "2",
+    "Entrada": "Nome Caneta, preco -5, qtd 5",
+    "Esperado": "O preço deve ser maior que zero.",
+    "Obtido": "O preço deve ser maior que zero.",
+    "Passou": "Sim",
+    "Observacao": ""
+  },
+  {
+    "ID": "CT04",
+    "Regra": "3",
+    "Entrada": "Nome Caneta, preco 10, qtd -1",
+    "Esperado": "A quantidade não pode ser negativa.",
+    "Obtido": "A quantidade não pode ser negativa.",
+    "Passou": "Sim",
+    "Observacao": ""
+  },
+  {
+    "ID": "CT05",
+    "Regra": "4",
+    "Entrada": "Nome Caderno, preco 25,90, qtd 10",
+    "Esperado": "Mensagem \"Produto cadastrado com sucesso!\" + Caderno na lista",
+    "Obtido": "Produto cadastrado com sucesso! | Caderno no banco: sim",
+    "Passou": "Sim",
+    "Observacao": ""
+  },
+  {
+    "ID": "CT06",
+    "Regra": "4",
+    "Entrada": "Selecionar Caderno, Excluir, responder Sim",
+    "Esperado": "Caderno sai da lista",
+    "Obtido": "confirmacao: Excluir este registro? Ele será movido para Reciclados. | Caderno ainda ativo no banco: nao",
+    "Passou": "Sim",
+    "Observacao": "linha ja estava selecionada apos o cadastro (CT05)"
+  }
+]

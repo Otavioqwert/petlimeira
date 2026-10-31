@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>PetLimeira</RootNamespace>
+    <AssemblyName>PetLimeira</AssemblyName>
+    <ApplicationIcon></ApplicationIcon>
+    <StartupObject>PetLimeira.Program</StartupObject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MySqlConnector" Version="2.4.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Data/petlimeira.sql"   CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Data/database.json"    CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Data/X.js"             CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Data/package.json"     CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Data/COMO-USAR-X.md"   CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Help/*.md"             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="asset\fundologin.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+</Project>

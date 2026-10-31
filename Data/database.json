@@ -1,0 +1,8 @@
+{
+  "Server": "localhost",
+  "Port": 3307,
+  "User": "root",
+  "Password": "",
+  "Database": "petlimeira",
+  "ConnectionTimeout": 5
+}
