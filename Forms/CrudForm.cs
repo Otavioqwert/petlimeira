@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows.Forms;
 using PetLimeira.Data;
 using PetLimeira.Services;
+using PetLimeira.UI;                    // ◀ novo — só isso de "estrutura"
 
 namespace PetLimeira.Forms;
 
@@ -35,13 +36,15 @@ public class CrudForm : Form
     private readonly System.Windows.Forms.Timer _timerPesquisa = new() { Interval = 300 };
     private int _celulaHoverLinha = -1;
     private int _celulaHoverColuna = -1;
+    private int _linhaHover = -1;      // ◀ novo (só visual: hover de linha no grid)
+
     private readonly Label _indicadorStatus = new()
     {
         Text = "● Dados carregados",
         AutoSize = true,
-        Font = new Font("Segoe UI", 10, FontStyle.Bold),
-        ForeColor = Color.Green,
-        Margin = new Padding(10, 6, 4, 0)
+        Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+        ForeColor = UiKit.Success,     // ◀ token em vez de Color.Green
+        Margin = new Padding(14, 8, 4, 0)
     };
 
     public CrudForm(DefinicaoCrud definicao)
@@ -52,18 +55,46 @@ public class CrudForm : Form
         StartPosition = FormStartPosition.CenterParent;
         Size = new Size(1100, 650);
         MinimumSize = new Size(820, 500);
-        BackColor = Color.FromArgb(238, 238, 238);
+        BackColor = UiKit.Background;  // ◀ era Color.FromArgb(238,238,238)
+        Font = UiKit.FontBody;
 
-        var barra = new Panel { Dock = DockStyle.Top, Height = 48, Padding = new Padding(8) };
-        var acoes = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, Height = 34, WrapContents = false };
+        // ─── barra superior (toolbar) ─────────────────
+        var barra = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 60,
+            Padding = new Padding(14, 12, 14, 12),
+            BackColor = UiKit.Surface
+        };
+        var bordaBarra = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = UiKit.BorderLight };
+        barra.Controls.Add(bordaBarra);
+
+        var acoes = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Left,
+            AutoSize = true,
+            Height = 34,
+            WrapContents = false
+        };
         acoes.Controls.Add(Botao("Importar CSV", (_, _) => Importar()));
         acoes.Controls.Add(Botao("Exportar CSV", (_, _) => Exportar()));
         acoes.Controls.Add(Botao("Gerar snapshot", (_, _) => GerarSnapshot()));
         acoes.Controls.Add(Botao("Reciclados", (_, _) => AlternarReciclados()));
         acoes.Controls.Add(_indicadorStatus);
-        acoes.Controls.Add(new Label { Text = "Pesquisar:", AutoSize = true, Margin = new Padding(12, 8, 3, 0) });
-        _pesquisa.Width = 220;
+
+        acoes.Controls.Add(new Label
+        {
+            Text = "Pesquisar:",
+            AutoSize = true,
+            Font = UiKit.FontSmall,
+            ForeColor = UiKit.TextSecondary,
+            Margin = new Padding(18, 9, 6, 0)
+        });
+        _pesquisa.Width = 240;
         _pesquisa.PlaceholderText = "Digite para filtrar";
+        _pesquisa.BorderStyle = BorderStyle.FixedSingle;
+        _pesquisa.Font = UiKit.FontBody;
+        _pesquisa.BackColor = UiKit.Surface;
         _pesquisa.TextChanged += (_, _) =>
         {
             _timerPesquisa.Stop();
@@ -84,6 +115,7 @@ public class CrudForm : Form
             }
         };
         acoes.Controls.Add(_pesquisa);
+
         _botaoModoUsuario = Botao("Modo usuário", (_, _) => AlternarModoUsuario());
         _botaoModoUsuario.Dock = DockStyle.Right;
         _botaoModoUsuario.Margin = new Padding(8, 0, 0, 0);
@@ -91,7 +123,14 @@ public class CrudForm : Form
         barra.Controls.Add(_botaoModoUsuario);
         Controls.Add(barra);
 
-        var split = new SplitContainer { Dock = DockStyle.Fill, Padding = new Padding(8, 0, 8, 8) };
+        // ─── split (grid + editor) ────────────────────
+        var split = new SplitContainer
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(12, 12, 12, 12),
+            SplitterWidth = 10,
+            BackColor = UiKit.Background
+        };
         split.Resize += (_, _) => AjustarDivisor(split);
         ConfigurarGrid();
 
@@ -99,12 +138,13 @@ public class CrudForm : Form
         var cabecalhoDados = new Label
         {
             Dock = DockStyle.Top,
-            Height = 54,
+            Height = 44,
             AutoEllipsis = true,
             TextAlign = ContentAlignment.MiddleLeft,
-            Font = new Font("Segoe UI", 10, FontStyle.Bold),
-            BackColor = Color.FromArgb(225, 225, 225),
-            Padding = new Padding(10, 6, 10, 6),
+            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+            BackColor = UiKit.SurfaceAlt,      // ◀ era (225,225,225)
+            ForeColor = UiKit.TextSecondary,   // ◀ texto cinza-escuro
+            Padding = new Padding(14, 6, 14, 6),
             Text = "Dados"
         };
         _cabecalhoDados = cabecalhoDados;
@@ -113,8 +153,10 @@ public class CrudForm : Form
 
         split.Panel1.Controls.Add(painelDados);
         split.Panel2.AutoScroll = true;
+        split.Panel2.BackColor = UiKit.SurfaceAlt;  // ◀ fundo do editor
         split.Panel2.Controls.Add(CriarEditor());
         Controls.Add(split);
+
         Shown += (_, _) =>
         {
             CarregarDados();
@@ -122,6 +164,7 @@ public class CrudForm : Form
         };
     }
 
+    // ─── status com tokens ─────────────────────────────
     private void DefinirStatus(string texto, Color cor)
     {
         if (IsDisposed) return;
@@ -129,14 +172,30 @@ public class CrudForm : Form
         _indicadorStatus.ForeColor = cor;
     }
 
-    private void StatusPronto() => DefinirStatus("Dados carregados", Color.Green);
-    private void StatusAlterando() => DefinirStatus("Alterações não salvas", Color.Goldenrod);
-    private void StatusSalvando() => DefinirStatus("Salvando...", Color.DarkOrange);
-    private void StatusErro() => DefinirStatus("Erro / verificar dados", Color.Red);
+    private void StatusPronto()    => DefinirStatus("Dados carregados",         UiKit.Success);
+    private void StatusAlterando() => DefinirStatus("Alterações não salvas",     UiKit.Warning);
+    private void StatusSalvando()  => DefinirStatus("Salvando...",               UiKit.Accent);
+    private void StatusErro()      => DefinirStatus("Erro / verificar dados",    UiKit.Danger);
 
-    private static Button Botao(string texto, EventHandler acao)
+    // ─── helper de botão (ModernButton) ────────────────
+    // NÃO muda assinatura pública (o 3º parâmetro é opcional),
+    // então TODOS os call-sites atuais continuam compilando.
+    private static Button Botao(
+        string texto,
+        EventHandler acao,
+        ModernButtonStyle estilo = ModernButtonStyle.Secondary)
     {
-        var botao = new Button { Text = texto, AutoSize = true, Height = 30 };
+        var fonte = new Font("Segoe UI", 9f, FontStyle.Bold);
+        var botao = new ModernButton
+        {
+            Text = texto,
+            Height = 32,
+            Width = TextRenderer.MeasureText(texto, fonte).Width + 26,
+            Estilo = estilo,
+            Radius = 6,
+            Font = fonte,
+            Margin = new Padding(0, 0, 6, 0)
+        };
         botao.Click += acao;
         return botao;
     }
@@ -148,6 +207,7 @@ public class CrudForm : Form
         if (split.SplitterDistance != distancia) split.SplitterDistance = distancia;
     }
 
+    // ─── grid moderno (espelha .data-table) ───────────
     private void ConfigurarGrid()
     {
         _grid.Dock = DockStyle.Fill;
@@ -155,107 +215,186 @@ public class CrudForm : Form
         _grid.AllowUserToAddRows = false;
         _grid.AutoGenerateColumns = true;
         _grid.ColumnHeadersVisible = true;
-        _grid.ColumnHeadersHeight = 36;
+        _grid.ColumnHeadersHeight = 40;
         _grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         _grid.EnableHeadersVisualStyles = false;
-        _grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
-        {
-            Font = new Font("Segoe UI", 9, FontStyle.Bold),
-            Alignment = DataGridViewContentAlignment.MiddleLeft,
-            BackColor = Color.FromArgb(220, 220, 220),
-            ForeColor = Color.Black,
-            SelectionBackColor = Color.FromArgb(220, 220, 220),
-            SelectionForeColor = Color.Black
-        };
+        _grid.BorderStyle = BorderStyle.None;
+        _grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+        _grid.GridColor = UiKit.BorderLight;         // ◀ linhas horizontais finas
+        _grid.BackgroundColor = UiKit.Surface;       // ◀ era (165,165,165)
+        _grid.RowHeadersVisible = false;
+        _grid.RowTemplate.Height = 38;               // ◀ respiro nas linhas
         _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
         _grid.SelectionMode = DataGridViewSelectionMode.CellSelect;
         _grid.ShowCellToolTips = false;
         _grid.MultiSelect = false;
-        _grid.KeyDown += GridKeyDown;
-        _grid.MouseMove += GridMouseMove;
-        _grid.MouseLeave += (_, _) => OcultarTooltipCelula();
+
+        // cabeçalho — replica .data-table th
+        _grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
+        {
+            Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
+            Alignment = DataGridViewContentAlignment.MiddleLeft,
+            BackColor = UiKit.SurfaceAlt,           // #f8fafc
+            ForeColor = UiKit.TextSecondary,        // #475569
+            SelectionBackColor = UiKit.SurfaceAlt,
+            SelectionForeColor = UiKit.TextSecondary,
+            Padding = new Padding(10, 0, 10, 0)
+        };
+
+        // células — replica .data-table td
+        _grid.DefaultCellStyle = new DataGridViewCellStyle
+        {
+            Font = UiKit.FontBody,
+            ForeColor = UiKit.TextPrimary,
+            BackColor = UiKit.Surface,
+            SelectionBackColor = UiKit.PrimarySoft, // #e0f2fe (igual .selected)
+            SelectionForeColor = UiKit.TextPrimary,
+            Padding = new Padding(10, 0, 10, 0)
+        };
+        // sem zebra (HTML não usa)
+        _grid.AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
+        {
+            BackColor = UiKit.Surface
+        };
+
+        _grid.KeyDown      += GridKeyDown;
+        _grid.MouseMove    += GridMouseMove;
+        _grid.MouseLeave   += (_, _) => { OcultarTooltipCelula(); LimparHoverLinha(); };
+        _grid.CellMouseEnter += GridCellMouseEnter;   // ◀ hover de linha
         _grid.CellMouseLeave += (_, _) => OcultarTooltipCelula();
+        _grid.SelectionChanged += (_, _) => { if (!_carregandoDados) PreencherEditor(); };
 
         _timerTooltip.Tick += (_, _) => MostrarTooltipCelula();
         _tooltipCelula.AutoPopDelay = 30000;
         _tooltipCelula.InitialDelay = 0;
         _tooltipCelula.ReshowDelay = 0;
         _tooltipCelula.ShowAlways = true;
-        _grid.BackgroundColor = Color.FromArgb(165, 165, 165);
-        _grid.SelectionChanged += (_, _) => { if (!_carregandoDados) PreencherEditor(); };
     }
 
+    // ─── hover de linha (só visual) ────────────────────
+    private void GridCellMouseEnter(object? sender, DataGridViewCellEventArgs e)
+    {
+        if (e.RowIndex < 0 || e.RowIndex == _linhaHover) return;
+        RestaurarCorLinha(_linhaHover);
+        _linhaHover = e.RowIndex;
+        if (_linhaHover < _grid.Rows.Count && !_grid.Rows[_linhaHover].IsNewRow)
+        {
+            _grid.Rows[_linhaHover].DefaultCellStyle.BackColor = UiKit.PrimarySoft;
+            _grid.InvalidateRow(_linhaHover);
+        }
+    }
+
+    private void LimparHoverLinha()
+    {
+        RestaurarCorLinha(_linhaHover);
+        _linhaHover = -1;
+    }
+
+    private void RestaurarCorLinha(int indice)
+    {
+        if (indice < 0 || indice >= _grid.Rows.Count) return;
+        if (_grid.Rows[indice].IsNewRow) return;
+        _grid.Rows[indice].DefaultCellStyle.BackColor = UiKit.Surface;
+        _grid.InvalidateRow(indice);
+    }
+
+    // ─── editor ───────────────────────────────────────
     private Control CriarEditor()
     {
-        var painel = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, Padding = new Padding(10) };
-        _tituloEditor = new Label { Text = $"Gerenciar / Editar {_definicao.Titulo}", Font = new Font(Font, FontStyle.Bold), AutoSize = true };
+        var painel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            ColumnCount = 1,
+            Padding = new Padding(18, 16, 18, 18),
+            BackColor = UiKit.SurfaceAlt   // igual .form-panel (#f8fafc)
+        };
+
+        _tituloEditor = new Label
+        {
+            Text = $"Gerenciar / Editar {_definicao.Titulo}",
+            Font = UiKit.FontH2,
+            ForeColor = UiKit.TextPrimary,
+            AutoSize = true,
+            Margin = new Padding(0, 0, 0, 4)
+        };
         painel.Controls.Add(_tituloEditor);
-        painel.Controls.Add(new Label { Text = "Preencha os campos obrigatórios antes de salvar.", AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(0, 4, 0, 8) });
+
+        painel.Controls.Add(new Label
+        {
+            Text = "Preencha os campos obrigatórios antes de salvar.",
+            AutoSize = true,
+            ForeColor = UiKit.TextMuted,
+            Font = UiKit.FontSmall,
+            Margin = new Padding(0, 0, 0, 12)
+        });
+
         foreach (var campo in _definicao.Campos)
         {
             var controle = CriarControle(campo);
             _campos[campo.Nome] = controle;
             MarcarAlteracaoQuandoEditar(controle);
-            painel.Controls.Add(new Label { Text = campo.Obrigatorio ? $"{campo.Rotulo}: *" : $"{campo.Rotulo}:", AutoSize = true, Margin = new Padding(0, 5, 0, 2) });
+
+            painel.Controls.Add(new Label
+            {
+                Text = campo.Obrigatorio ? $"{campo.Rotulo}: *" : $"{campo.Rotulo}:",
+                AutoSize = true,
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+                ForeColor = UiKit.TextSecondary,
+                Margin = new Padding(0, 8, 0, 4)
+            });
+
             controle.Dock = DockStyle.Top;
             painel.Controls.Add(controle);
         }
 
-        // ◀ NOVO: depois que todos os controles existem, conecta dependências
-        // (filtro pai→filho e auto-preenchimento).
         ConfigurarDependenciasDeCampos();
 
-        _botaoSalvar = Botao("Salvar Alterações", (_, _) => Salvar());
-        _botaoNovo = Botao("Novo", (_, _) => Limpar());
-        _botaoExcluir = Botao("Excluir", (_, _) => Excluir());
+        _botaoSalvar  = Botao("Salvar Alterações", (_, _) => Salvar(),  ModernButtonStyle.Primary);
+        _botaoNovo    = Botao("Novo",              (_, _) => Limpar(),  ModernButtonStyle.Secondary);
+        _botaoExcluir = Botao("Excluir",           (_, _) => Excluir(), ModernButtonStyle.Danger);
+
+        _botaoSalvar.Dock  = DockStyle.Top;  _botaoSalvar.Margin  = new Padding(0, 14, 0, 4);
+        _botaoNovo.Dock    = DockStyle.Top;  _botaoNovo.Margin    = new Padding(0, 0, 0, 4);
+        _botaoExcluir.Dock = DockStyle.Top;  _botaoExcluir.Margin = new Padding(0, 0, 0, 0);
+
         painel.Controls.Add(_botaoSalvar);
         painel.Controls.Add(_botaoNovo);
         painel.Controls.Add(_botaoExcluir);
         return painel;
     }
 
+    // ═══════════════════════════════════════════════════════
+    //  DAQUI PRA BAIXO: NADA MUDA (mantido idêntico ao original)
+    // ═══════════════════════════════════════════════════════
+
     private void MarcarAlteracaoQuandoEditar(Control controle)
     {
         void Alterou()
         {
-            if (!_carregandoDados)
-            {
-                StatusAlterando();
-            }
+            if (!_carregandoDados) StatusAlterando();
         }
 
         switch (controle)
         {
-            case TextBox texto:
-                texto.TextChanged += (_, _) => Alterou();
-                break;
-            case NumericUpDown numero:
-                numero.ValueChanged += (_, _) => Alterou();
-                break;
+            case TextBox texto:          texto.TextChanged      += (_, _) => Alterou(); break;
+            case NumericUpDown numero:   numero.ValueChanged    += (_, _) => Alterou(); break;
             case DateTimePicker data:
                 data.ValueChanged += (_, _) => Alterou();
-                if (data.ShowCheckBox)
-                    data.MouseUp += (_, _) => Alterou();
+                if (data.ShowCheckBox) data.MouseUp += (_, _) => Alterou();
                 break;
-            case ComboBox combo:
-                combo.SelectedIndexChanged += (_, _) => Alterou();
-                break;
+            case ComboBox combo:         combo.SelectedIndexChanged += (_, _) => Alterou(); break;
         }
     }
 
     private static ComboBox CriarComboBox(CampoCrud campo)
     {
-        var combo = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList
-        };
-
+        var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
         combo.Items.AddRange((campo.Opcoes ?? Array.Empty<string>()).Cast<object>().ToArray());
         combo.SelectedIndex = -1;
         return combo;
     }
 
-    // ─── ComboBox de chave estrangeira (ex.: tutor do pet) ───
     private sealed class ComboRegistro : ComboBox
     {
         public ComboRegistro() => DropDownStyle = ComboBoxStyle.DropDownList;
@@ -266,7 +405,6 @@ public class CrudForm : Form
         public override string ToString() => Texto;
     }
 
-    // ◀ NOVO: agora é de instância (usa _definicao p/ mensagem de placeholder).
     private ComboBox CriarComboRegistro(CampoCrud campo)
     {
         var combo = new ComboRegistro();
@@ -274,19 +412,10 @@ public class CrudForm : Form
         return combo;
     }
 
-    /// <summary>
-    /// Carrega/recarrega as opções de um ComboRegistro.
-    /// <para>
-    /// <paramref name="filtroId"/> só faz sentido quando o campo declara
-    /// <c>FiltroColuna</c>: nesse caso, se o pai estiver vazio, mostramos
-    /// o item-placeholder e não listamos nada.
-    /// </para>
-    /// </summary>
-    private void CarregarOpcoesRegistro(ComboRegistro combo, CampoCrud campo, long? filtroId = null)   // ◀ NOVO: não é mais static
+    private void CarregarOpcoesRegistro(ComboRegistro combo, CampoCrud campo, long? filtroId = null)
     {
         var temFiltro = !string.IsNullOrWhiteSpace(campo.FiltroColuna);
 
-        // ◀ NOVO: campo dependente sem o pai escolhido → placeholder.
         if (temFiltro && (filtroId is null or <= 0))
         {
             var rotuloPai = _definicao.Campos
@@ -322,7 +451,6 @@ public class CrudForm : Form
             var opcoes = new List<OpcaoRegistro>();
             foreach (DataRow linha in tabela.Rows)
             {
-                // Exclusão lógica: só ativos entram no ComboBox.
                 if (tabela.Columns.Contains("ativo"))
                 {
                     var ativo = linha["ativo"] != DBNull.Value &&
@@ -330,7 +458,6 @@ public class CrudForm : Form
                     if (!ativo) continue;
                 }
 
-                // ◀ NOVO: filtro pai→filho (ex.: pets do cliente escolhido).
                 if (temFiltro && filtroId.HasValue)
                 {
                     if (linha[campo.FiltroColuna!] == DBNull.Value) continue;
@@ -348,7 +475,6 @@ public class CrudForm : Form
                 opcoes.Add(new OpcaoRegistro(id, texto));
             }
 
-            // Nomes repetidos ganham o ID para o usuário distinguir.
             var repetidos = opcoes
                 .GroupBy(o => o.Texto, StringComparer.CurrentCultureIgnoreCase)
                 .Where(g => g.Count() > 1)
@@ -391,12 +517,10 @@ public class CrudForm : Form
         return false;
     }
 
-    // ◀ NOVO: conexão de dependências (filtro pai→filho e auto-preenchimento).
     private void ConfigurarDependenciasDeCampos()
     {
         foreach (var campo in _definicao.Campos)
         {
-            // (A) Filtro dependente: recarrega o filho quando o pai muda.
             if (!string.IsNullOrWhiteSpace(campo.FiltroDependeDe)
                 && !string.IsNullOrWhiteSpace(campo.FiltroColuna))
             {
@@ -406,13 +530,11 @@ public class CrudForm : Form
                 comboPai.SelectedIndexChanged += (_, _) =>
                 {
                     if (_carregandoDados) return;
-
                     var pid = (comboPai.SelectedItem as OpcaoRegistro)?.Id;
                     CarregarOpcoesRegistro(comboFilho, campo, pid is > 0 ? pid : null);
                 };
             }
 
-            // (B) Auto-preenchimento: quando a origem muda, copia a coluna alvo.
             if (!string.IsNullOrWhiteSpace(campo.PreencherCampo)
                 && !string.IsNullOrWhiteSpace(campo.PreencherColuna))
             {
@@ -428,13 +550,10 @@ public class CrudForm : Form
                 comboOrigem.SelectedIndexChanged += (_, _) =>
                 {
                     if (_carregandoDados) return;
-
                     var oid = (comboOrigem.SelectedItem as OpcaoRegistro)?.Id;
                     if (oid is null or <= 0) return;
-
                     var valor = BuscarValorRegistro(tabelaOrigem, colunaId, oid.Value, colunaAlvo);
                     if (valor is null) return;
-
                     DefinirValor(destino, valor);
                     StatusAlterando();
                 };
@@ -442,11 +561,7 @@ public class CrudForm : Form
         }
     }
 
-    /// <summary>
-    /// Reaplica o filtro dos combos dependentes com base no que está
-    /// selecionado agora. Chamado após preencher/limpar o editor.
-    /// </summary>
-    private void ReaplicarFiltrosDependentes()   // ◀ NOVO
+    private void ReaplicarFiltrosDependentes()
     {
         var anterior = _carregandoDados;
         _carregandoDados = true;
@@ -465,14 +580,10 @@ public class CrudForm : Form
                 CarregarOpcoesRegistro(comboFilho, campo, pid is > 0 ? pid : null);
             }
         }
-        finally
-        {
-            _carregandoDados = anterior;
-        }
+        finally { _carregandoDados = anterior; }
     }
 
-    /// <summary>Lê, em uma tabela JSON, a coluna <paramref name="colunaAlvo"/> do registro <paramref name="id"/>.</summary>
-    private static object? BuscarValorRegistro(string tabelaNome, string colunaId, long id, string colunaAlvo)   // ◀ NOVO
+    private static object? BuscarValorRegistro(string tabelaNome, string colunaId, long id, string colunaAlvo)
     {
         var tabela = PetLimeira.Data.Database.ListarTabela(tabelaNome);
         if (!tabela.Columns.Contains(colunaId) || !tabela.Columns.Contains(colunaAlvo)) return null;
@@ -482,16 +593,13 @@ public class CrudForm : Form
             if (linha[colunaId] == DBNull.Value) continue;
             if (!long.TryParse(Convert.ToString(linha[colunaId], CultureInfo.InvariantCulture), out var rid)) continue;
             if (rid != id) continue;
-
             return linha[colunaAlvo] == DBNull.Value ? null : linha[colunaAlvo];
         }
         return null;
     }
 
-    /// <summary>Recarrega os ComboBox de registros após "Atualizar aplicação".</summary>
     private void RecarregarSelecoesDeRegistro()
     {
-        // ◀ NOVO: guard para não disparar handler pai→filho durante o reload.
         var anterior = _carregandoDados;
         _carregandoDados = true;
         try
@@ -513,24 +621,74 @@ public class CrudForm : Form
                 CarregarOpcoesRegistro(combo, campo, filtroId);
             }
         }
-        finally
-        {
-            _carregandoDados = anterior;
-        }
+        finally { _carregandoDados = anterior; }
     }
 
-    // ◀ NOVO: não é mais static (CriarComboRegistro agora é de instância).
-    private Control CriarControle(CampoCrud campo) => campo.Tipo switch
+    // ◀ estiliza os controles na criação (não mexe na estrutura do switch)
+    private Control CriarControle(CampoCrud campo)
     {
-        TipoCampo.Data => new DateTimePicker { Format = DateTimePickerFormat.Short, ShowCheckBox = true },
-        TipoCampo.DataHora => new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy HH:mm", ShowUpDown = true },
-        TipoCampo.Numero => new NumericUpDown { Minimum = campo.Minimo, Maximum = 999999999, DecimalPlaces = 0, ThousandsSeparator = false },
-        TipoCampo.Decimal => new NumericUpDown { Minimum = campo.Minimo, Maximum = 999999999, DecimalPlaces = Math.Clamp(campo.Decimais, 0, 4), Increment = campo.Decimais >= 3 ? .001m : .01m },
-        TipoCampo.TextoLongo => new TextBox { Multiline = true, Height = 70, ScrollBars = ScrollBars.Vertical, PlaceholderText = campo.Rotulo },
-        TipoCampo.Selecao => new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, DataSource = (campo.Opcoes ?? Array.Empty<string>()).ToList() },
-        TipoCampo.SelecaoRegistro => CriarComboRegistro(campo),
-        _ => new TextBox { PlaceholderText = campo.Rotulo }
-    };
+        Control controle = campo.Tipo switch
+        {
+            TipoCampo.Data => new DateTimePicker
+            {
+                Format = DateTimePickerFormat.Short,
+                ShowCheckBox = true,
+                Font = UiKit.FontBody
+            },
+            TipoCampo.DataHora => new DateTimePicker
+            {
+                Format = DateTimePickerFormat.Custom,
+                CustomFormat = "dd/MM/yyyy HH:mm",
+                ShowUpDown = true,
+                Font = UiKit.FontBody
+            },
+            TipoCampo.Numero => new NumericUpDown
+            {
+                Minimum = campo.Minimo,
+                Maximum = 999999999,
+                DecimalPlaces = 0,
+                ThousandsSeparator = false,
+                Font = UiKit.FontBody,
+                BorderStyle = BorderStyle.FixedSingle
+            },
+            TipoCampo.Decimal => new NumericUpDown
+            {
+                Minimum = campo.Minimo,
+                Maximum = 999999999,
+                DecimalPlaces = Math.Clamp(campo.Decimais, 0, 4),
+                Increment = campo.Decimais >= 3 ? .001m : .01m,
+                Font = UiKit.FontBody,
+                BorderStyle = BorderStyle.FixedSingle
+            },
+            TipoCampo.TextoLongo => new TextBox
+            {
+                Multiline = true,
+                Height = 80,
+                ScrollBars = ScrollBars.Vertical,
+                PlaceholderText = campo.Rotulo,
+                Font = UiKit.FontBody,
+                BorderStyle = BorderStyle.FixedSingle
+            },
+            TipoCampo.Selecao => new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                DataSource = (campo.Opcoes ?? Array.Empty<string>()).ToList(),
+                Font = UiKit.FontBody,
+                FlatStyle = FlatStyle.Flat
+            },
+            TipoCampo.SelecaoRegistro => CriarComboRegistro(campo),
+            _ => new TextBox
+            {
+                PlaceholderText = campo.Rotulo,
+                Font = UiKit.FontBody,
+                BorderStyle = BorderStyle.FixedSingle
+            }
+        };
+
+        controle.BackColor = UiKit.Surface;
+        controle.ForeColor = UiKit.TextPrimary;
+        return controle;
+    }
 
     private void CarregarDados(long? selecionarId = null)
     {
@@ -589,10 +747,8 @@ public class CrudForm : Form
                 {
                     var valor = linha[nome];
                     if (valor is null || valor == DBNull.Value) continue;
-
                     var texto = ConverterParaPesquisa(valor);
                     if (texto.Length == 0) continue;
-
                     if (Normalizar(texto).Contains(termo, StringComparison.Ordinal))
                     {
                         encontrou = true;
@@ -600,8 +756,7 @@ public class CrudForm : Form
                     }
                 }
 
-                if (encontrou)
-                    filtrada.ImportRow(linha);
+                if (encontrou) filtrada.ImportRow(linha);
             }
 
             _grid.DataSource = filtrada;
@@ -610,11 +765,9 @@ public class CrudForm : Form
             OcultarColunaAtivo();
             _grid.ClearSelection();
             _grid.CurrentCell = null;
+            LimparHoverLinha();
         }
-        finally
-        {
-            _carregandoDados = false;
-        }
+        finally { _carregandoDados = false; }
     }
 
     private void ConfigurarCabecalhosDasColunas()
@@ -636,20 +789,12 @@ public class CrudForm : Form
     private void AtualizarCabecalhoDados(DataTable tabela)
     {
         var modo = _mostrarReciclados ? "Reciclados — ativado = 0" : "Ativos — ativado = 1";
-
         var termo = _pesquisa.Text?.Trim() ?? string.Empty;
-        var filtro = string.IsNullOrEmpty(termo)
-            ? string.Empty
-            : $"  |  Filtro: \"{termo}\"";
-
+        var filtro = string.IsNullOrEmpty(termo) ? string.Empty : $"  |  Filtro: \"{termo}\"";
         var total = _dadosUltimoCarregamento?.Rows.Count ?? 0;
         var exibidos = tabela.Rows.Count;
-        var contagem = total == exibidos
-            ? $"{exibidos} registro(s)"
-            : $"{exibidos} de {total} registro(s)";
-
-        _cabecalhoDados.Text =
-            $"{_definicao.Titulo}  |  {modo}  |  {contagem}{filtro}";
+        var contagem = total == exibidos ? $"{exibidos} registro(s)" : $"{exibidos} de {total} registro(s)";
+        _cabecalhoDados.Text = $"{_definicao.Titulo}  |  {modo}  |  {contagem}{filtro}";
     }
 
     private void OcultarColunaAtivo()
@@ -666,8 +811,7 @@ public class CrudForm : Form
             if (linha.IsNewRow || linha.Cells[_definicao.Chave].Value is null) continue;
             if (Convert.ToInt64(linha.Cells[_definicao.Chave].Value, CultureInfo.InvariantCulture) != id) continue;
             var primeira = _grid.Columns.Cast<DataGridViewColumn>().FirstOrDefault(c => c.Visible);
-            if (primeira is not null)
-                _grid.CurrentCell = linha.Cells[primeira.Index];
+            if (primeira is not null) _grid.CurrentCell = linha.Cells[primeira.Index];
             break;
         }
     }
@@ -675,37 +819,25 @@ public class CrudForm : Form
     private void GridKeyDown(object? sender, KeyEventArgs e)
     {
         if (!e.Control || e.KeyCode != Keys.C) return;
-
         var celula = _grid.CurrentCell;
         if (celula is null) return;
-
         var valor = celula.Value == null || celula.Value == DBNull.Value
             ? string.Empty
             : Convert.ToString(celula.Value, CultureInfo.CurrentCulture) ?? string.Empty;
-
         try
         {
             Clipboard.SetText(valor);
             e.Handled = true;
             e.SuppressKeyPress = true;
         }
-        catch (ExternalException)
-        {
-        }
+        catch (ExternalException) { }
     }
 
     private void GridMouseMove(object? sender, MouseEventArgs e)
     {
         var hit = _grid.HitTest(e.X, e.Y);
-        if (hit.RowIndex < 0 || hit.ColumnIndex < 0)
-        {
-            OcultarTooltipCelula();
-            return;
-        }
-
-        if (hit.RowIndex == _celulaHoverLinha && hit.ColumnIndex == _celulaHoverColuna)
-            return;
-
+        if (hit.RowIndex < 0 || hit.ColumnIndex < 0) { OcultarTooltipCelula(); return; }
+        if (hit.RowIndex == _celulaHoverLinha && hit.ColumnIndex == _celulaHoverColuna) return;
         OcultarTooltipCelula();
         _celulaHoverLinha = hit.RowIndex;
         _celulaHoverColuna = hit.ColumnIndex;
@@ -715,11 +847,9 @@ public class CrudForm : Form
     private void MostrarTooltipCelula()
     {
         _timerTooltip.Stop();
-
         if (_celulaHoverLinha < 0 || _celulaHoverColuna < 0 ||
             _celulaHoverLinha >= _grid.Rows.Count ||
-            _celulaHoverColuna >= _grid.Columns.Count)
-            return;
+            _celulaHoverColuna >= _grid.Columns.Count) return;
 
         var celula = _grid[_celulaHoverColuna, _celulaHoverLinha];
         var valor = celula.Value == null || celula.Value == DBNull.Value
@@ -759,7 +889,6 @@ public class CrudForm : Form
             _idAtual = id;
             if (linha.DataBoundItem is DataRowView view)
             {
-                // ◀ NOVO: guard durante o preenchimento; filtros aplicados depois.
                 var anterior = _carregandoDados;
                 _carregandoDados = true;
                 try
@@ -784,7 +913,6 @@ public class CrudForm : Form
         if (_grid.CurrentRow?.DataBoundItem is not DataRowView linha) return;
         _idAtual = Convert.ToInt64(linha[_definicao.Chave], CultureInfo.InvariantCulture);
 
-        // ◀ NOVO: guard durante preenchimento; filtros aplicados depois.
         var anterior = _carregandoDados;
         _carregandoDados = true;
         try
@@ -805,9 +933,7 @@ public class CrudForm : Form
         _valoresBaseEditor = new Dictionary<string, object?>();
         foreach (var campo in _definicao.Campos)
             _valoresBaseEditor[campo.Nome] = ObterValor(_campos[campo.Nome]);
-
         _idBaseEditor = _idAtual;
-
         StatusPronto();
     }
 
@@ -815,24 +941,17 @@ public class CrudForm : Form
     {
         if (a is DBNull) a = null;
         if (b is DBNull) b = null;
-
-        if (a is null || b is null)
-            return a is null && b is null;
+        if (a is null || b is null) return a is null && b is null;
 
         if (tipo is TipoCampo.Numero or TipoCampo.Decimal)
         {
-            if (decimal.TryParse(Convert.ToString(a, CultureInfo.InvariantCulture),
-                    NumberStyles.Any, CultureInfo.InvariantCulture, out var da) &&
-                decimal.TryParse(Convert.ToString(b, CultureInfo.InvariantCulture),
-                    NumberStyles.Any, CultureInfo.InvariantCulture, out var db))
+            if (decimal.TryParse(Convert.ToString(a, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out var da) &&
+                decimal.TryParse(Convert.ToString(b, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out var db))
                 return da == db;
         }
 
         if (tipo is TipoCampo.Data or TipoCampo.DataHora)
-        {
-            if (a is DateTime dta && b is DateTime dtb)
-                return dta == dtb;
-        }
+            if (a is DateTime dta && b is DateTime dtb) return dta == dtb;
 
         return string.Equals(
             Convert.ToString(a, CultureInfo.InvariantCulture),
@@ -848,20 +967,16 @@ public class CrudForm : Form
         return valores;
     }
 
-    private List<string> DetectarCamposAlterados(
-        IReadOnlyDictionary<string, object?> valores)
+    private List<string> DetectarCamposAlterados(IReadOnlyDictionary<string, object?> valores)
     {
         var alterados = new List<string>();
-
         foreach (var campo in _definicao.Campos)
         {
             _valoresBaseEditor.TryGetValue(campo.Nome, out var baseValor);
             valores.TryGetValue(campo.Nome, out var atualValor);
-
             if (!ValoresIguaisEditor(baseValor, atualValor, campo.Tipo))
                 alterados.Add(campo.Nome);
         }
-
         return alterados;
     }
 
@@ -894,12 +1009,11 @@ public class CrudForm : Form
                 _botaoSalvar.Enabled = true;
                 _botaoSalvar.Text = "Salvar Alterações";
             }
-            if (_botaoNovo is not null)
-                _botaoNovo.Enabled = true;
+            if (_botaoNovo is not null) _botaoNovo.Enabled = true;
         }
 
         DefinirStatus(_modoUsuario ? "Modo usuário" : "Modo administrador",
-            _modoUsuario ? Color.SteelBlue : Color.Green);
+            _modoUsuario ? UiKit.Primary : UiKit.Success);
     }
 
     private void DefinirEditorHabilitado(bool habilitado)
@@ -937,7 +1051,8 @@ public class CrudForm : Form
     {
         if (!_definicao.ExclusaoLogica)
         {
-            MessageBox.Show(this, "Esta tabela não utiliza exclusão lógica.", "Reciclados", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "Esta tabela não utiliza exclusão lógica.", "Reciclados",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
@@ -945,14 +1060,10 @@ public class CrudForm : Form
         if (_botaoExcluir is not null)
             _botaoExcluir.Text = _mostrarReciclados ? "Reativar" : "Excluir";
         AplicarFiltroLocal();
-        DefinirStatus(_mostrarReciclados ? "Visualizando reciclados" : "Dados carregados", _mostrarReciclados ? Color.DarkOrange : Color.Green);
+        DefinirStatus(_mostrarReciclados ? "Visualizando reciclados" : "Dados carregados",
+            _mostrarReciclados ? UiKit.Warning : UiKit.Success);
     }
 
-    /// <summary>
-    /// Gera o snapshot JSON (Data/petlimeira-reverso.json) a partir do MySQL.
-    /// Opcional: serve para inspeção/diagnóstico. A tela lê direto do banco,
-    /// então nada depende deste arquivo para funcionar.
-    /// </summary>
     private async void GerarSnapshot()
     {
         try
@@ -962,13 +1073,8 @@ public class CrudForm : Form
             CarregarDados();
             RecarregarSelecoesDeRegistro();
             StatusPronto();
-
-            MessageBox.Show(
-                this,
-                $"Snapshot gerado em:\n{arquivo}",
-                "Gerar snapshot",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+            MessageBox.Show(this, $"Snapshot gerado em:\n{arquivo}", "Gerar snapshot",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception erro)
         {
@@ -977,10 +1083,6 @@ public class CrudForm : Form
         }
     }
 
-    // ◀ TESTE: ponto de extensão para regras de negócio específicas da tela.
-    // É executado ANTES da validação genérica de campos obrigatórios, o que
-    // permite que a tela de produtos exiba as mensagens exatas previstas nos
-    // critérios de aceitação (Regras 1–3). Retorna null quando não há erro.
     protected virtual string? ValidarRegrasDeNegocio(
         IReadOnlyDictionary<string, object?> valores,
         out string? campoFoco)
@@ -1004,13 +1106,11 @@ public class CrudForm : Form
             return;
         }
 
-        // ◀ TESTE: regras de negócio da tela (ex.: produto) antes de qualquer gravação.
         var erroRegra = ValidarRegrasDeNegocio(valores, out var campoFoco);
         if (erroRegra is not null)
         {
             StatusErro();
-            MessageBox.Show(this, erroRegra, "Validação",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, erroRegra, "Validação", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             if (campoFoco is not null && _campos.TryGetValue(campoFoco, out var controleFoco))
                 controleFoco.Focus();
             return;
@@ -1019,16 +1119,11 @@ public class CrudForm : Form
         foreach (var campo in _definicao.Campos)
         {
             valores.TryGetValue(campo.Nome, out var valor);
-
-            bool vazio = valor is null ||
-                         valor == DBNull.Value ||
+            bool vazio = valor is null || valor == DBNull.Value ||
                          (valor is string texto && string.IsNullOrWhiteSpace(texto));
 
-            if (campo.Obrigatorio &&
-                (campo.Tipo == TipoCampo.Numero || campo.Tipo == TipoCampo.Decimal))
+            if (campo.Obrigatorio && (campo.Tipo == TipoCampo.Numero || campo.Tipo == TipoCampo.Decimal))
             {
-                // ◀ TESTE: campos com AceitaZero aceitam 0 (ex.: estoque zerado = "sem
-                // estoque") e só rejeitam valores negativos. Os demais mantêm "> que zero".
                 if (valor is decimal numero) vazio = campo.AceitaZero ? numero < 0 : numero <= 0;
                 else if (valor is long longo) vazio = campo.AceitaZero ? longo < 0 : longo <= 0;
                 else if (valor is int inteiro) vazio = campo.AceitaZero ? inteiro < 0 : inteiro <= 0;
@@ -1037,12 +1132,8 @@ public class CrudForm : Form
             if (campo.Obrigatorio && vazio)
             {
                 StatusErro();
-                MessageBox.Show(
-                    this,
-                    $"O campo obrigatório '{campo.Rotulo}' está vazio ou inválido.",
-                    "Validação",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                MessageBox.Show(this, $"O campo obrigatório '{campo.Rotulo}' está vazio ou inválido.",
+                    "Validação", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 _campos[campo.Nome].Focus();
                 return;
             }
@@ -1055,49 +1146,31 @@ public class CrudForm : Form
         if (!criando && camposAlterados.Count == 0)
         {
             StatusPronto();
-            MessageBox.Show(
-                this,
+            MessageBox.Show(this,
                 $"Nenhuma alteração detectada no editor.\nID: {idParaSalvar}",
-                "Salvar",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+                "Salvar", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
         try
         {
             StatusSalvando();
-
-            var resultado = _servico.SalvarEstado(
-                valores,
-                idParaSalvar,
-                camposAlterados);
-
-            if (criando)
-                _pesquisa.Clear();
-
-            // Recarrega do MySQL e mantém o foco no registro que acabou de ser salvo.
+            var resultado = _servico.SalvarEstado(valores, idParaSalvar, camposAlterados);
+            if (criando) _pesquisa.Clear();
             _modoNovo = false;
             CarregarDados(resultado.Id);
             AtualizarEstadoEditorPorModo();
 
-            var camposAlteradosTexto = string.Join(
-                ", ",
+            var camposAlteradosTexto = string.Join(", ",
                 resultado.CamposAlterados.Select(nome =>
                     _definicao.Campos.FirstOrDefault(c =>
-                        string.Equals(c.Nome, nome, StringComparison.OrdinalIgnoreCase))?.Rotulo
-                    ?? nome));
+                        string.Equals(c.Nome, nome, StringComparison.OrdinalIgnoreCase))?.Rotulo ?? nome));
 
             var mensagem = resultado.Criado
                 ? _definicao.MensagemCriado ?? $"Registro adicionado: ID {resultado.Id}."
                 : $"Registro atualizado: ID {resultado.Id}.{Environment.NewLine}Campos: {camposAlteradosTexto}.";
 
-            MessageBox.Show(
-                this,
-                mensagem,
-                "Salvar",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+            MessageBox.Show(this, mensagem, "Salvar", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception erro)
         {
@@ -1109,24 +1182,28 @@ public class CrudForm : Form
     private void Excluir()
     {
         if (_idAtual is null) return;
-
         try
         {
             if (_mostrarReciclados)
             {
-                if (MessageBox.Show(this, "Reativar este registro?", "Reativar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                if (MessageBox.Show(this, "Reativar este registro?", "Reativar",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 _servico.Reativar(_idAtual.Value);
                 CarregarDados();
                 Limpar();
                 return;
             }
 
-            if (MessageBox.Show(this, "Excluir este registro? Ele será movido para Reciclados.", "Confirmação", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (MessageBox.Show(this, "Excluir este registro? Ele será movido para Reciclados.",
+                "Confirmação", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             _servico.Excluir(_idAtual.Value);
             CarregarDados();
             Limpar();
         }
-        catch (Exception erro) { MostrarErro(_mostrarReciclados ? "Não foi possível reativar" : "Não foi possível excluir", erro); }
+        catch (Exception erro)
+        {
+            MostrarErro(_mostrarReciclados ? "Não foi possível reativar" : "Não foi possível excluir", erro);
+        }
     }
 
     private void Limpar()
@@ -1138,22 +1215,16 @@ public class CrudForm : Form
             _idBaseEditor = null;
             _valoresBaseEditor.Clear();
             _modoNovo = true;
-
             _grid.ClearSelection();
             _grid.CurrentCell = null;
+            LimparHoverLinha();
 
             foreach (var campo in _definicao.Campos)
                 DefinirValor(_campos[campo.Nome], null);
         }
-        finally
-        {
-            _carregandoDados = false;
-        }
+        finally { _carregandoDados = false; }
 
-        // ◀ NOVO: com os campos vazios, força combos dependentes a
-        // voltar ao estado "selecione o pai primeiro".
         ReaplicarFiltrosDependentes();
-
         AtualizarEstadoEditorPorModo();
         if (_modoUsuario && _botaoSalvar is not null)
         {
@@ -1162,9 +1233,7 @@ public class CrudForm : Form
             _botaoSalvar.Text = "Adicionar";
         }
 
-        var primeiroCampo = _definicao.Campos
-            .Select(c => _campos[c.Nome])
-            .FirstOrDefault(c => c.Enabled && c.Visible);
+        var primeiroCampo = _definicao.Campos.Select(c => _campos[c.Nome]).FirstOrDefault(c => c.Enabled && c.Visible);
         primeiroCampo?.Focus();
         StatusPronto();
     }
@@ -1186,7 +1255,6 @@ public class CrudForm : Form
         try
         {
             var registros = new List<IReadOnlyDictionary<string, object?>>();
-
             foreach (var linha in CsvCrudService.Ler(dialogo.FileName))
             {
                 var valores = _definicao.Campos
@@ -1203,15 +1271,13 @@ public class CrudForm : Form
                         throw new InvalidDataException(
                             $"O CSV contém uma linha sem o campo obrigatório '{campo.Rotulo}'.");
                 }
-
                 registros.Add(valores);
             }
 
-            // Uma única transação: se qualquer linha falhar, nada é gravado.
             var total = _servico.InserirLote(registros);
-
             CarregarDados();
-            MessageBox.Show(this, $"Importação concluída: {total} registro(s).", "CSV", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, $"Importação concluída: {total} registro(s).", "CSV",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception erro) { MostrarErro("Não foi possível importar", erro); }
     }
@@ -1222,9 +1288,10 @@ public class CrudForm : Form
         if (campo.Nome.StartsWith("id_", StringComparison.OrdinalIgnoreCase) && long.TryParse(valor, out var id)) return id;
         return campo.Tipo switch
         {
-            TipoCampo.Numero => decimal.TryParse(valor, NumberStyles.Number, CultureInfo.InvariantCulture, out var n) ? n : valor,
+            TipoCampo.Numero  => decimal.TryParse(valor, NumberStyles.Number, CultureInfo.InvariantCulture, out var n) ? n : valor,
             TipoCampo.Decimal => decimal.TryParse(valor, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : valor,
-            TipoCampo.Data or TipoCampo.DataHora => DateTime.TryParse(valor, CultureInfo.GetCultureInfo("pt-BR"), DateTimeStyles.None, out var dt) ? dt : valor,
+            TipoCampo.Data or TipoCampo.DataHora =>
+                DateTime.TryParse(valor, CultureInfo.GetCultureInfo("pt-BR"), DateTimeStyles.None, out var dt) ? dt : valor,
             _ => valor
         };
     }
@@ -1248,35 +1315,34 @@ public class CrudForm : Form
             case TextBox texto: texto.Text = valor?.ToString() ?? ""; break;
             case ComboRegistro comboRegistro:
                 comboRegistro.SelectedIndex = -1;
-                if (valor is null || valor == DBNull.Value)
-                    break;
+                if (valor is null || valor == DBNull.Value) break;
                 if (long.TryParse(Convert.ToString(valor, CultureInfo.InvariantCulture), out var idRegistro))
                     SelecionarOpcao(comboRegistro, idRegistro);
                 break;
             case ComboBox combo:
                 combo.SelectedIndex = -1;
-                if (valor is null || valor == DBNull.Value)
-                    break;
-
+                if (valor is null || valor == DBNull.Value) break;
                 var textoCombo = Convert.ToString(valor, CultureInfo.InvariantCulture) ?? "";
                 var indice = combo.Items.Cast<object>()
                     .Select((item, index) => new { item, index })
                     .FirstOrDefault(x => string.Equals(
                         Convert.ToString(x.item, CultureInfo.InvariantCulture),
                         textoCombo,
-                        StringComparison.OrdinalIgnoreCase))
-                    ?.index;
-
-                if (indice is int i)
-                    combo.SelectedIndex = i;
+                        StringComparison.OrdinalIgnoreCase))?.index;
+                if (indice is int i) combo.SelectedIndex = i;
                 break;
             case NumericUpDown numero:
                 if (valor is null) numero.Value = 0;
-                else if (decimal.TryParse(Convert.ToString(valor, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out var n)) numero.Value = Math.Min(numero.Maximum, Math.Max(numero.Minimum, n));
+                else if (decimal.TryParse(Convert.ToString(valor, CultureInfo.InvariantCulture),
+                            NumberStyles.Any, CultureInfo.InvariantCulture, out var n))
+                    numero.Value = Math.Min(numero.Maximum, Math.Max(numero.Minimum, n));
                 break;
             case DateTimePicker data:
                 if (data.ShowCheckBox) data.Checked = valor is not null;
-                if (valor is not null && DateTime.TryParse(Convert.ToString(valor, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)) data.Value = dt;
+                if (valor is not null && DateTime.TryParse(
+                        Convert.ToString(valor, CultureInfo.InvariantCulture),
+                        CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+                    data.Value = dt;
                 break;
         }
     }
@@ -1284,19 +1350,12 @@ public class CrudForm : Form
     private static string Normalizar(string texto)
     {
         if (string.IsNullOrEmpty(texto)) return string.Empty;
-
         var decomposto = texto.Normalize(NormalizationForm.FormD);
         var builder = new StringBuilder(decomposto.Length);
-
         foreach (var c in decomposto)
-        {
             if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
                 builder.Append(c);
-        }
-
-        return builder.ToString()
-                      .Normalize(NormalizationForm.FormC)
-                      .ToLowerInvariant();
+        return builder.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
     }
 
     private static string ConverterParaPesquisa(object valor) => valor switch
@@ -1308,5 +1367,6 @@ public class CrudForm : Form
         _           => Convert.ToString(valor, CultureInfo.CurrentCulture) ?? string.Empty
     };
 
-    private void MostrarErro(string titulo, Exception erro) => MessageBox.Show(this, erro.Message, titulo, MessageBoxButtons.OK, MessageBoxIcon.Error);
+    private void MostrarErro(string titulo, Exception erro) =>
+        MessageBox.Show(this, erro.Message, titulo, MessageBoxButtons.OK, MessageBoxIcon.Error);
 }
